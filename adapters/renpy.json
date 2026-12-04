@@ -1,0 +1,15 @@
+{
+  "adapter": "renpy",
+  "description": "Ren'Py visual novel scripts (.rpy) preserving {tags}, [interpolation], and speaker variables.",
+  "encoding": "utf-8",
+  "token_regex": "(\\{[^}]+\\}|\\[[^\\]]+\\]|%[sd])",
+  "flexible_tokens": [],
+  "forbid_chars": [],
+  "screen": {
+    "max_line_width": 65,
+    "max_box_lines": 4,
+    "box_separators": ["\n\n"],
+    "line_separator": "\n",
+    "speaker_pattern": ""
+  }
+}

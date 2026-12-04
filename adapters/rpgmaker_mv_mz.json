@@ -1,0 +1,15 @@
+{
+  "adapter": "rpgmaker_mv_mz",
+  "description": "RPG Maker MV/MZ data/*.json preserving \\C[n], \\N[n], \\V[n], \\I[n] escape codes and 4-line message boxes.",
+  "encoding": "utf-8",
+  "token_regex": "(\\\\[A-Za-z]+\\[\\d+\\]|\\\\[\\.\\|\\^\\!><\\{\\}\\$G]|%[1-9])",
+  "flexible_tokens": [],
+  "forbid_chars": [],
+  "screen": {
+    "max_line_width": 48,
+    "max_box_lines": 4,
+    "box_separators": ["\n\n"],
+    "line_separator": "\n",
+    "speaker_pattern": ""
+  }
+}

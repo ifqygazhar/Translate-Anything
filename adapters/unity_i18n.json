@@ -1,0 +1,15 @@
+{
+  "adapter": "unity_i18n",
+  "description": "Unity / Web / App JSON localization tables preserving <color=...>, {0}, {{var}}, and %s placeholders.",
+  "encoding": "utf-8",
+  "token_regex": "(</?[A-Za-z][^>]*>|\\{\\{[^}]+\\}\\}|\\{[0-9A-Za-z_:]+\\}|%(?:\\d+\\$)?[sdf])",
+  "flexible_tokens": [],
+  "forbid_chars": [],
+  "screen": {
+    "max_line_width": 80,
+    "max_box_lines": 6,
+    "box_separators": ["\n\n"],
+    "line_separator": "\n",
+    "speaker_pattern": ""
+  }
+}

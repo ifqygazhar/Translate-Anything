@@ -1,0 +1,48 @@
+# Binaries, ROMs, ISOs, and build artifacts
+*.iso
+*.cso
+*.chd
+*.rom
+*.sfc
+*.nes
+*.gba
+*.nds
+*.3ds
+*.nsp
+*.xci
+*.apk
+*.ipa
+*.exe
+*.dll
+*.so
+*.dylib
+*.prx
+*.elf
+*.cpk
+*.pak
+*.asar
+*.xdelta
+*.bps
+*.ips
+
+# Workspace runtime directories
+workspace/
+extracted/
+repacked/
+dist/
+build/
+
+# Python & Node environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+node_modules/
+
+# Secrets & OS files
+.env
+.env.*
+*.log
+.DS_Store

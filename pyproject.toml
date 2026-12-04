@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "translate-anything"
+version = "0.1.0"
+description = "Agent-native universal localization & ROM/ISO/App translation patching harness with zero-overflow and zero-missed-text guarantees."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "TranslateAnything Contributors" }]
+keywords = [
+  "localization",
+  "romhacking",
+  "game-translation",
+  "ai-agent",
+  "mcp",
+  "cli-anything",
+  "reverse-engineering",
+]
+dependencies = []
+
+[project.optional-dependencies]
+iso = ["pycdlib>=1.14.0"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+translate-anything = "translate_anything.cli:main"
+translate-anything-mcp = "translate_anything.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

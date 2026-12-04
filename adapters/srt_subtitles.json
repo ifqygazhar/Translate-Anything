@@ -1,0 +1,15 @@
+{
+  "adapter": "srt_subtitles",
+  "description": "SubRip (.srt) FMV / cutscene subtitles with strict broadcast 42-char x 2-line readability.",
+  "encoding": "utf-8",
+  "token_regex": "(</?[ibuf]>|\\{\\\\an\\d\\})",
+  "flexible_tokens": [],
+  "forbid_chars": ["\u201c", "\u201d", "\u2014"],
+  "screen": {
+    "max_line_width": 42,
+    "max_box_lines": 2,
+    "box_separators": ["\n\n"],
+    "line_separator": "\n",
+    "speaker_pattern": ""
+  }
+}

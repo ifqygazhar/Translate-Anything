@@ -1,0 +1,15 @@
+{
+  "adapter": "gettext_po",
+  "description": "GNU Gettext (.po / .pot) catalogs for Unreal, Godot, desktop & web apps.",
+  "encoding": "utf-8",
+  "token_regex": "(\\{[0-9A-Za-z_:]+\\}|%(?:\\([A-Za-z0-9_]+\\))?[sdf]|\\$\\{[^}]+\\})",
+  "flexible_tokens": [],
+  "forbid_chars": [],
+  "screen": {
+    "max_line_width": 80,
+    "max_box_lines": 8,
+    "box_separators": ["\n\n"],
+    "line_separator": "\n",
+    "speaker_pattern": ""
+  }
+}

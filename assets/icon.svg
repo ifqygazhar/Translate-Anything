@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#0B0F17"/>
+  <rect x="6" y="6" width="116" height="116" rx="22" stroke="#1E293B" stroke-width="2"/>
+  <!-- Precision ROM / Terminal Corner Brackets -->
+  <path d="M30 24H20V38" stroke="#22D3EE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 24H108V38" stroke="#22D3EE" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30 104H20V90" stroke="#FB7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 104H108V90" stroke="#FB7185" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stylized 文 <-> A Geometric Mark -->
+  <path d="M64 28V40" stroke="#22D3EE" stroke-width="6" stroke-linecap="round"/>
+  <path d="M34 42H94" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round"/>
+  <path d="M80 42C74 64 56 82 34 94" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round"/>
+  <path d="M48 52C56 70 72 84 94 94" stroke="#FB7185" stroke-width="6" stroke-linecap="round"/>
+  <!-- Diagonal Precision Cut / Bridge -->
+  <path d="M52 74H76" stroke="#22D3EE" stroke-width="5" stroke-linecap="round"/>
+</svg>

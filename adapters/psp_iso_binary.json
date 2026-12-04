@@ -1,0 +1,15 @@
+{
+  "adapter": "psp_iso_binary",
+  "description": "PSP / Console ROM & ISO fixed-slot binaries, ELF executables, and script .msg files with strict ASCII/glyph-table & 40x3 box enforcement.",
+  "encoding": "utf-8",
+  "token_regex": "(\\[[^\\]]+\\]|<(?:[0-9A-Fa-f]{2}|[0-9A-Fa-f]{4})>)",
+  "flexible_tokens": ["[tab]"],
+  "forbid_chars": ["\u201c", "\u201d", "\u2018", "\u2019", "\u2014", "\u2013", "\u2026"],
+  "screen": {
+    "max_line_width": 40,
+    "max_box_lines": 3,
+    "box_separators": ["[clear]", "[1107]", "[E1][E2]", "<FF02><FF04>", "<FF02><FF01>"],
+    "line_separator": "\n",
+    "speaker_pattern": "^(\\[color\\([^\\)]+\\)\\].*?\\[color\\(white\\)\\]|\"[^\n]+|<FF1B>[^<]+)$"
+  }
+}
