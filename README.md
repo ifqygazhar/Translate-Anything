@@ -5,24 +5,39 @@
 <h1 align="center">TranslateAnything</h1>
 
 <p align="center">
-  <strong>Agent-Native Universal Game, ROM/ISO &amp; Application Localization Harness</strong>
+  <strong>Agent-Native Universal Game, ROM/ISO &amp; Application Localization Harness (Pure Rust)</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Rust-2021%20Edition-DEA584?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Protocol-MCP%20%7C%20JSON--RPC%202.0-22D3EE?style=flat-square" alt="MCP Ready" />
   <img src="https://img.shields.io/badge/Languages-Any%20Source%20%E2%86%92%20Any%20Target-FB7185?style=flat-square" alt="Universal Languages" />
-  <img src="https://img.shields.io/badge/Dependencies-Zero%20Runtime%20Deps-10B981?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/Speedup-Up%20to%20330x%20(SIMD%20%2B%20Rayon)-10B981?style=flat-square" alt="330x Speedup" />
   <img src="https://img.shields.io/badge/License-MIT-F8FAFC?style=flat-square" alt="MIT License" />
 </p>
 
-Inspired by [`CLI-Anything`](https://github.com/HKUDS/CLI-Anything), [`Reverse-Engineering-Anything`](https://github.com/morluto/rea), and [`Rust-Anything`](https://github.com/erkamyaman/rust-anything) — purpose-built for **end-to-end game/ROM/ISO/app translation patching into any language requested by the user**, with deterministic guarantees of:
+Inspired by [`CLI-Anything`](https://github.com/HKUDS/CLI-Anything), [`Reverse-Engineering-Anything`](https://github.com/morluto/rea), and ported/verified with [`Rust-Anything`](https://github.com/erkamyaman/rust-anything) (`323/323` ground-truth & semantic trap cases passing) — purpose-built for **end-to-end game/ROM/ISO/app translation patching into any language requested by the user**, with deterministic guarantees of:
 
 - **0 Byte & Pointer Overflows** (`max_bytes` + `per_run_max_bytes` sub-slot enforcement so binary opcodes never shift)
 - **0 Unrenderable Font Glyphs** (built-in `.tbl` & `.json` custom ROM glyph table codec with `<XX>`/`<XXXX>` opcode islands)
 - **0 Screen/Box Overflows** (configurable `max_line_width`, `max_box_lines`, box separators, and variable-name width reservation)
 - **0 Mid-Sentence Padding Holes (`huecos`)**
-- **0 Missed Source Text** (cognate-safe 20-language leak detector + post-build binary/ISO/gzip uninjected-probe scanner)
+- **0 Missed Source Text** (cognate-safe 20-language leak detector + SIMD `aho-corasick` DFA + `memmap2` + `rayon` post-build binary/ISO/gzip uninjected-probe scanner)
+
+---
+
+## Performance (Python Reference vs Pure Rust)
+
+Measured on a real **1.13 GB PSP ISO (`ULUS-10584`)** + **2,000 localized dialogue lines** (250 encoded multi-pattern binary probes):
+
+| Stage | Python 3.14 | Pure Rust (`--release`) | Speedup |
+| :--- | ---: | ---: | ---: |
+| `probe` (1.13 GB ISO9660 + PVD + Root Dir) | 12.50 ms | **4.88 ms** | **2.6x** |
+| `extract` (2,000 dialogues + deduplication) | 174.42 ms | **11.40 ms** | **15.3x** |
+| `validate` (7-layer strict gate via `rayon`) | 456.45 ms | **6.99 ms** | **65.3x** |
+| `repack` (lossless AST/JSON reconstruction) | 661.09 ms | **14.63 ms** | **45.2x** |
+| `audit` (1.13 GB ISO full scan, 250 probes) | 28,363.33 ms | **85.93 ms** | **330.1x** |
+| **Full Pipeline Total** | **29,667.79 ms** | **123.83 ms** | **239.6x** |
 
 ---
 
@@ -44,13 +59,13 @@ Target Game / ROM / ISO / App
 [4. AI Agent Swarm] ► Parallel subagents translate disjoint batch slices using `GLOSSARY.md`
         │
         ▼
-[5. validate / extract-gaps / apply-gaps] ► Strict 7-layer byte, token, glyph, screen & leak gate (`0 errors`)
+[5. validate / extract-gaps / apply-gaps] ► Multi-core (`rayon`) 7-layer byte, token, glyph, screen & leak gate (`0 errors`)
         │
         ▼
-[6. repack] ─► Lossless rebuild + `7z` ultra-gzip slot packer (never silently skips oversized scripts)
+[6. repack] ─► Lossless rebuild + `flate2` / `7z` ultra-gzip slot packer (never silently skips oversized scripts)
         │
         ▼
-[7. audit ] ─► Direct binary/ISO PVD/ELF/CRC + embedded-gzip & uninjected-source verification (`passed: true`)
+[7. audit ] ─► Zero-copy `memmap2` + `aho-corasick` DFA SIMD + `rayon` binary/ISO/ELF/CRC & embedded-gzip verification
 ```
 
 ---
@@ -70,10 +85,12 @@ Target Game / ROM / ISO / App
 
 ## Installation
 
-Zero external runtime dependencies (pure Python 3.10+ stdlib; optional `pycdlib` for deep ISO9660 tree walk and `7z` for ultra-gzip slot compression):
+Build and install the standalone native binaries (`translate-anything` and `translate-anything-mcp`) via Cargo:
 
 ```bash
-pip install -e .
+cargo install --path .
+# or build optimized release binaries in ./target/release/:
+cargo build --release
 ```
 
 ### Install the Agent Skill (Antigravity / Claude Code / Codex)

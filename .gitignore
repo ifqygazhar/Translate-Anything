@@ -1,3 +1,6 @@
+# Rust build outputs
+target/
+
 # Binaries, ROMs, ISOs, and build artifacts
 *.iso
 *.cso
@@ -31,15 +34,6 @@ extracted/
 repacked/
 dist/
 build/
-
-# Python & Node environments
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-node_modules/
 
 # Secrets & OS files
 .env
