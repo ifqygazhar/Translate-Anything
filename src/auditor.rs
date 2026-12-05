@@ -149,6 +149,11 @@ fn scan_text_surface(
     let huecos = binary_hueco_re().find_iter(text).count();
     let mut leaks = 0usize;
     for (idx, ln) in text.lines().enumerate() {
+        let trimmed_ln = ln.trim_start();
+        if trimmed_ln.starts_with("# Watermark:") || trimmed_ln.starts_with("X-Translation-Credit:")
+        {
+            continue;
+        }
         let clean_ln: String = split_subruns(ln, combined_re)
             .into_iter()
             .filter(|(is_tok, _)| !*is_tok)
@@ -157,6 +162,12 @@ fn scan_text_surface(
             .trim()
             .to_string();
         if clean_ln.is_empty() {
+            continue;
+        }
+        if config.watermark.enabled
+            && !config.watermark.text.trim().is_empty()
+            && clean_ln.contains(config.watermark.text.trim())
+        {
             continue;
         }
         if let Some(reason) =
@@ -461,6 +472,26 @@ pub fn audit_output(project_dir: &Path, target_path: Option<&Path>) -> TaResult<
             );
             total_huecos += h;
             total_leaks += l_cnt;
+        } else if matches!(
+            ext.as_str(),
+            ".png"
+                | ".jpg"
+                | ".jpeg"
+                | ".webp"
+                | ".gif"
+                | ".ico"
+                | ".ogg"
+                | ".mp3"
+                | ".wav"
+                | ".flac"
+        ) {
+            if ext == ".png"
+                && !raw_bytes.is_empty()
+                && !raw_bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+            {
+                integrity_ok = false;
+                integrity_map.insert(rel_name.clone(), json!("Invalid PNG magic signature"));
+            }
         } else {
             if let Some(ref ac) = ac_matcher {
                 for m in ac.find_iter(&raw_bytes) {

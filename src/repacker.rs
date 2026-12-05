@@ -17,6 +17,7 @@ use crate::error::{resolve_path, TaError, TaResult};
 use crate::extractor::load_project_config_and_codec;
 use crate::models::{OccurrenceRecord, TextUnit};
 use crate::validator::{sorted_translated_batches, validate_batches};
+use crate::watermark::apply_watermark;
 
 #[derive(Debug, Clone)]
 enum PathStep {
@@ -219,6 +220,8 @@ pub fn repack_project(
     output_path: Option<&Path>,
     force: bool,
     external_repack_cmd: Option<&str>,
+    watermark_override: Option<&str>,
+    no_watermark: bool,
 ) -> TaResult<Value> {
     let proj = resolve_path(project_dir);
     if !proj.join("translate_anything.json").exists() {
@@ -251,7 +254,7 @@ pub fn repack_project(
         }
     }
 
-    let (_, codec) = load_project_config_and_codec(&proj)?;
+    let (config, codec) = load_project_config_and_codec(&proj)?;
     let extracted_dir = proj.join("extracted");
     let manifest_str = fs::read_to_string(extracted_dir.join("sources_manifest.json"))
         .map_err(|e| TaError::io_error(e, "sources_manifest.json"))?;
@@ -567,11 +570,37 @@ pub fn repack_project(
         Value::Null
     };
 
+    let active_wm: Option<String> = if no_watermark {
+        None
+    } else if let Some(ov) = watermark_override {
+        let t = ov.trim();
+        if t.is_empty() {
+            None
+        } else {
+            Some(t.to_string())
+        }
+    } else if config.watermark.enabled && !config.watermark.text.trim().is_empty() {
+        Some(config.watermark.text.trim().to_string())
+    } else {
+        None
+    };
+
+    let watermark_result = if let Some(ref wm_text) = active_wm {
+        if out_root.exists() {
+            Some(apply_watermark(&out_root, wm_text, None)?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     Ok(json!({
         "project_dir": proj.display().to_string(),
         "output_path": out_root.display().to_string(),
         "rebuilt_files": rebuilt_files,
         "patched_occurrences": patched_occurrences,
         "external_repack": ext_cmd_result,
+        "watermark": watermark_result,
     }))
 }

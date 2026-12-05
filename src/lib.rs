@@ -11,5 +11,6 @@ pub mod project;
 pub mod recon;
 pub mod repacker;
 pub mod validator;
+pub mod watermark;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

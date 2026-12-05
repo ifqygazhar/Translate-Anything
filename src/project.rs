@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use crate::error::{py_escape_nonprintable, resolve_path, TaError, TaResult};
-use crate::models::{ProjectConfig, ScreenLimits, TextUnit};
+use crate::models::{ProjectConfig, ScreenLimits, TextUnit, WatermarkConfig};
 use crate::validator::{sorted_translated_batches, validate_batches};
 
 fn builtin_adapters_map() -> BTreeMap<String, Value> {
@@ -194,6 +194,7 @@ pub struct InitOptions {
     pub max_line_width: Option<usize>,
     pub max_box_lines: Option<usize>,
     pub batch_size: usize,
+    pub watermark: Option<String>,
 }
 
 pub fn init_project(opts: InitOptions) -> TaResult<Value> {
@@ -282,6 +283,15 @@ pub fn init_project(opts: InitOptions) -> TaResult<Value> {
     if let Some(bl) = opts.max_box_lines {
         cfg.screen.max_box_lines = bl;
     }
+    if let Some(ref wm) = opts.watermark {
+        let trimmed = wm.trim();
+        if !trimmed.is_empty() {
+            cfg.watermark = WatermarkConfig {
+                enabled: true,
+                text: trimmed.to_string(),
+            };
+        }
+    }
 
     let cfg_path = proj.join("translate_anything.json");
     fs::write(
@@ -312,6 +322,7 @@ pub fn init_project(opts: InitOptions) -> TaResult<Value> {
         "source_lang": opts.source_lang,
         "target_lang": opts.target_lang,
         "scope": opts.scope,
+        "watermark": if cfg.watermark.enabled { Value::String(cfg.watermark.text) } else { Value::Null },
     }))
 }
 

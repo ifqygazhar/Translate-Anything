@@ -9,7 +9,8 @@
 - `src/recon.rs` — Binary & engine reconnaissance (`probe`), natively inspecting ISO9660 PVD geometry & Root Directory records, PSP `~PSP` encrypted PRXs & Kirk tags, ELF headers, CRIWARE CPK, PE executables, embedded gzip streams, Ren'Py, RPG Maker MV/MZ, Unity JSON, Gettext PO, and SubRip SRT.
 - `src/extractor.rs` — Lossless AST / binary-slot extractor, deduplicator, and `per_run_max_bytes` sub-slot calculator (preserving JSON key insertion order via `serde_json` `preserve_order`).
 - `src/validator.rs` — Multi-core (`rayon`) 7-layer validator (ordered tokens, balanced delimiters, glyph table, total & sub-run byte budgets, screen line width & box lines, mid-sentence holes, and 20-language cognate-safe leak detection).
-- `src/repacker.rs` — Pre-flight gated lossless repacker + `compress_gzip_for_slot()` (`flate2` + `7z` ultra-gzip fallback without silent skips).
+- `src/repacker.rs` — Pre-flight gated lossless repacker + `compress_gzip_for_slot()` (`flate2` + `7z` ultra-gzip fallback without silent skips) + optional post-repack watermark hook.
+- `src/watermark.rs` — Pure-Rust optional non-intrusive author watermark engine (ISO9660 `PVD` + `PARAM.SFO` + 5-filter PNG decoder/encoder with 5x7 pixel badge & `tEXt` chunk, RPG Maker `System.json`, Gettext `.po`, Ren'Py `.rpy`, and `.srt`).
 - `src/auditor.rs` — Zero-copy `memmap2` + SIMD `aho-corasick` DFA + `rayon` post-build binary/ISO/output auditor (`audit_output`) + `extract_gaps` / `apply_gaps` repair loop.
 - `src/cli.rs` & `src/bin/translate_anything.rs` — `clap` CLI (`translate-anything`) with `--json` output on every subcommand.
 - `src/mcp_server.rs` & `src/bin/translate_anything_mcp.rs` — Native `JSON-RPC 2.0` stdio MCP server (`translate-anything-mcp`) supporting both newline-delimited JSON and `Content-Length` framing.

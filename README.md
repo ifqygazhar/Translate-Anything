@@ -23,6 +23,7 @@ Inspired by [`CLI-Anything`](https://github.com/HKUDS/CLI-Anything), [`Reverse-E
 - **0 Screen/Box Overflows** (configurable `max_line_width`, `max_box_lines`, box separators, and variable-name width reservation)
 - **0 Mid-Sentence Padding Holes (`huecos`)**
 - **0 Missed Source Text** (cognate-safe 20-language leak detector + SIMD `aho-corasick` DFA + `memmap2` + `rayon` post-build binary/ISO/gzip uninjected-probe scanner)
+- **Optional Non-Intrusive Author Watermarking** (disabled by default; opt-in via `--watermark "<text>"` or `translate-anything watermark` for ISO9660 `PVD` + `PARAM.SFO` + `ICON0.PNG`/`PIC1.PNG` pixel badges, RPG Maker `System.json`, `.po`, `.rpy`, and `.srt`)
 
 ---
 
@@ -143,9 +144,31 @@ translate-anything apply-gaps ./work_id --json
 # 6. Repack localized files/binaries (gated by strict 0-error validation)
 translate-anything repack ./work_id --output ./game_data_patched --json
 
-# 7. Audit final output/binary/ISO directly for integrity, holes, and source leaks
+# 7. (Optional) Embed non-intrusive author/team watermark into a built ISO, PNG, or game directory
+translate-anything watermark ./game_patched.iso --text "Patch ID by TeamName" --json
+
+# 8. Audit final output/binary/ISO directly for integrity, holes, and source leaks
 translate-anything audit ./work_id ./game_data_patched --json
 ```
+
+---
+
+## Optional Non-Intrusive Author Watermark
+
+Watermarking is **disabled by default** (`watermark.enabled = false`). You can opt in at project initialization, during repack, or on any standalone built artifact without disturbing gameplay or shifting sector/pointer boundaries:
+
+```bash
+# Option A: Enable once at init (applied automatically on every `repack`, or skip with `--no-watermark`)
+translate-anything init ./work_id --name "My Game" --source-lang en --target-lang id --watermark "Patch ID by TeamName" --json
+
+# Option B: Apply directly to a built PSP/Console ISO9660 image, PNG icon, RPG Maker folder, PO, RPY, or SRT
+translate-anything watermark ./P2IS_ID.iso --text "Patch ID by TeamName" --json
+```
+
+Supported non-intrusive surfaces:
+- **PSP / ISO9660 Images (`.iso`)**: ISO9660 Sector 16 `PVD` `PREPARER_ID`, `/PSP_GAME/PARAM.SFO` `TITLE` (in-place within `d_max`), and crisp 5x7 pixel badge + `tEXt` metadata on `ICON0.PNG` & `PIC1.PNG` (including `INSDIR`) strictly capped to allocated ISO sectors.
+- **RPG Maker MV/MZ (`System.json`)**: Appends `(<watermark>)` idempotently to `gameTitle`.
+- **Gettext (`.po`/`.pot`), Ren'Py (`.rpy`), SubRip (`.srt`)**: Adds idempotent `X-Translation-Credit` / `# Watermark:` metadata headers (and an opening `0.1s–1.5s` subtitle credit cue when cue #1 starts at `>= 00:00:02`).
 
 ---
 

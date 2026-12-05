@@ -93,6 +93,14 @@ fn default_batch_size() -> usize {
     100
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WatermarkConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectConfig {
     pub name: String,
@@ -116,6 +124,8 @@ pub struct ProjectConfig {
     pub screen: ScreenLimits,
     #[serde(default = "default_batch_size")]
     pub batch_size: usize,
+    #[serde(default)]
+    pub watermark: WatermarkConfig,
 }
 
 impl ProjectConfig {
@@ -138,6 +148,7 @@ impl ProjectConfig {
             forbid_chars: default_forbid_chars(),
             screen: ScreenLimits::default(),
             batch_size,
+            watermark: WatermarkConfig::default(),
         }
     }
 }

@@ -45,6 +45,7 @@ fn test_custom_tbl_fixed_binary_workflow_and_guards() {
         max_line_width: None,
         max_box_lines: None,
         batch_size: 100,
+        watermark: None,
     })
     .unwrap();
 
@@ -139,7 +140,7 @@ fn test_custom_tbl_fixed_binary_workflow_and_guards() {
     );
 
     let out_bin = root.join("out").join("EBOOT_SLOTS.BIN");
-    let rep_res = repack_project(&proj, Some(&out_bin), false, None).unwrap();
+    let rep_res = repack_project(&proj, Some(&out_bin), false, None, None, false).unwrap();
     assert_eq!(rep_res["patched_occurrences"], 2);
 
     let rebuilt = fs::read(&out_bin).unwrap();
@@ -217,6 +218,7 @@ fn test_multiformat_directory_and_gap_repair_spanish() {
         max_line_width: None,
         max_box_lines: None,
         batch_size: 50,
+        watermark: None,
     })
     .unwrap();
 
@@ -260,7 +262,7 @@ fn test_multiformat_directory_and_gap_repair_spanish() {
     );
 
     let out_dir = root.join("game_es");
-    repack_project(&proj, Some(&out_dir), false, None).unwrap();
+    repack_project(&proj, Some(&out_dir), false, None, None, false).unwrap();
 
     let rebuilt_map: Value =
         serde_json::from_str(&fs::read_to_string(out_dir.join("Map001.json")).unwrap()).unwrap();
@@ -325,6 +327,7 @@ fn test_recon_iso_prx_and_embedded_gzip_leak_audit() {
         max_line_width: None,
         max_box_lines: None,
         batch_size: 100,
+        watermark: None,
     })
     .unwrap();
 
@@ -394,6 +397,327 @@ fn test_cli_and_mcp_binaries_e2e() {
         lines[0]["result"]["serverInfo"]["name"],
         "translate-anything-mcp"
     );
-    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 10);
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 11);
     assert!(!lines[2]["result"]["isError"].as_bool().unwrap());
+}
+
+fn make_test_png_rgb(width: u32, height: u32) -> Vec<u8> {
+    use flate2::write::ZlibEncoder;
+    use flate2::Compression;
+
+    fn crc32(chunks: &[&[u8]]) -> u32 {
+        let mut c = 0xFFFF_FFFFu32;
+        for slice in chunks {
+            for &b in *slice {
+                c ^= b as u32;
+                for _ in 0..8 {
+                    c = if c & 1 != 0 {
+                        (c >> 1) ^ 0xEDB8_8320
+                    } else {
+                        c >> 1
+                    };
+                }
+            }
+        }
+        !c
+    }
+    fn push_chunk(buf: &mut Vec<u8>, ctype: &[u8; 4], data: &[u8]) {
+        buf.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        buf.extend_from_slice(ctype);
+        buf.extend_from_slice(data);
+        buf.extend_from_slice(&crc32(&[ctype, data]).to_be_bytes());
+    }
+
+    let stride = (width as usize) * 3;
+    let mut row = Vec::with_capacity(1 + stride);
+    row.push(0u8);
+    for x in 0..width {
+        row.extend_from_slice(&[(x & 0xFF) as u8, 40, 90]);
+    }
+    let raw = row.repeat(height as usize);
+    let mut z = ZlibEncoder::new(Vec::new(), Compression::best());
+    z.write_all(&raw).unwrap();
+    let idat = z.finish().unwrap();
+
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
+    ihdr[8] = 8;
+    ihdr[9] = 2;
+    push_chunk(&mut png, b"IHDR", &ihdr);
+    push_chunk(&mut png, b"IDAT", &idat);
+    push_chunk(&mut png, b"IEND", &[]);
+    png
+}
+
+fn make_test_param_sfo(title: &str) -> Vec<u8> {
+    let key_table = b"TITLE\0\0\0"; // 8 bytes, 4-byte aligned
+    let d_max = 128u32;
+    let mut data_buf = vec![0u8; d_max as usize];
+    data_buf[..title.len()].copy_from_slice(title.as_bytes());
+    let d_len = (title.len() + 1) as u32;
+
+    let key_off = 20u32 + 16u32; // 1 index entry
+    let data_off = key_off + (key_table.len() as u32);
+    let mut sfo = Vec::new();
+    sfo.extend_from_slice(b"\x00PSF");
+    sfo.extend_from_slice(&0x0000_0101u32.to_le_bytes());
+    sfo.extend_from_slice(&key_off.to_le_bytes());
+    sfo.extend_from_slice(&data_off.to_le_bytes());
+    sfo.extend_from_slice(&1u32.to_le_bytes()); // count = 1
+
+    // Index entry 0: TITLE
+    sfo.extend_from_slice(&0u16.to_le_bytes()); // k_off
+    sfo.extend_from_slice(&0x0204u16.to_le_bytes()); // UTF-8 null-term format
+    sfo.extend_from_slice(&d_len.to_le_bytes());
+    sfo.extend_from_slice(&d_max.to_le_bytes());
+    sfo.extend_from_slice(&0u32.to_le_bytes()); // d_off
+
+    sfo.extend_from_slice(key_table);
+    sfo.extend_from_slice(&data_buf);
+    sfo
+}
+
+fn push_iso_dir_record(sector: &mut Vec<u8>, lba: u32, data_len: u32, flags: u8, ident: &[u8]) {
+    let id_len = ident.len();
+    let mut rec_len = 33 + id_len;
+    if !rec_len.is_multiple_of(2) {
+        rec_len += 1;
+    }
+    let start = sector.len();
+    sector.resize(start + rec_len, 0);
+    sector[start] = rec_len as u8;
+    sector[start + 2..start + 6].copy_from_slice(&lba.to_le_bytes());
+    sector[start + 6..start + 10].copy_from_slice(&lba.to_be_bytes());
+    sector[start + 10..start + 14].copy_from_slice(&data_len.to_le_bytes());
+    sector[start + 14..start + 18].copy_from_slice(&data_len.to_be_bytes());
+    sector[start + 25] = flags;
+    sector[start + 28..start + 30].copy_from_slice(&1u16.to_le_bytes());
+    sector[start + 30..start + 32].copy_from_slice(&1u16.to_be_bytes());
+    sector[start + 32] = id_len as u8;
+    sector[start + 33..start + 33 + id_len].copy_from_slice(ident);
+}
+
+#[test]
+fn test_optional_watermark_disabled_by_default_and_opt_in_iso_and_project() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    let src_dir = root.join("src_app");
+    fs::create_dir_all(&src_dir).unwrap();
+
+    fs::write(
+        src_dir.join("System.json"),
+        r#"{"gameTitle": "Persona Quest"}"#,
+    )
+    .unwrap();
+    fs::write(
+        src_dir.join("ui.po"),
+        "msgid \"\"\nmsgstr \"\"\n\"Content-Type: text/plain; charset=UTF-8\\n\"\n\nmsgid \"Start Game\"\nmsgstr \"\"\n",
+    )
+    .unwrap();
+    fs::write(
+        src_dir.join("script.rpy"),
+        "label start:\n    e \"Welcome back to the Velvet Room.\"\n",
+    )
+    .unwrap();
+    fs::write(src_dir.join("ICON0.PNG"), make_test_png_rgb(144, 80)).unwrap();
+
+    // 1. Default mode: watermark is strictly disabled (`enabled: false`, `watermark: null`)
+    let proj_off = root.join("proj_no_wm");
+    let init_off = init_project(InitOptions {
+        project_dir: proj_off.clone(),
+        name: "No Watermark Test".to_string(),
+        source_lang: "en".to_string(),
+        target_lang: "id".to_string(),
+        scope: "full".to_string(),
+        adapter: None,
+        encoding: None,
+        glyph_table_path: None,
+        max_line_width: None,
+        max_box_lines: None,
+        batch_size: 50,
+        watermark: None,
+    })
+    .unwrap();
+    assert!(init_off["watermark"].is_null());
+
+    extract_project(&proj_off, &src_dir).unwrap();
+    let batch_off = proj_off.join("translated").join("batch_001.json");
+    let mut units_off: Vec<Value> =
+        serde_json::from_str(&fs::read_to_string(&batch_off).unwrap()).unwrap();
+    for u in &mut units_off {
+        let tr = match u["source_text"].as_str().unwrap() {
+            "Persona Quest" => "Kisah Persona",
+            "Start Game" => "Mulai Permainan",
+            "Welcome back to the Velvet Room." => "Selamat datang kembali di Velvet Room.",
+            other => panic!("Unexpected unit: {other}"),
+        };
+        u["translated_text"] = json!(tr);
+    }
+    fs::write(
+        &batch_off,
+        serde_json::to_string_pretty(&units_off).unwrap(),
+    )
+    .unwrap();
+
+    let out_off = root.join("out_no_wm");
+    let rep_off = repack_project(&proj_off, Some(&out_off), false, None, None, false).unwrap();
+    assert!(rep_off["watermark"].is_null());
+    let sys_off: Value =
+        serde_json::from_str(&fs::read_to_string(out_off.join("System.json")).unwrap()).unwrap();
+    assert_eq!(sys_off["gameTitle"], "Kisah Persona");
+    assert!(!fs::read_to_string(out_off.join("ui.po"))
+        .unwrap()
+        .contains("X-Translation-Credit"));
+    assert!(!fs::read_to_string(out_off.join("script.rpy"))
+        .unwrap()
+        .contains("# Watermark:"));
+
+    // 2. Opt-in mode: watermark enabled in `init` -> automatically applied in `repack`, unless `no_watermark: true`
+    let wm_text = "Patch ID by bulin project";
+    let proj_on = root.join("proj_with_wm");
+    let init_on = init_project(InitOptions {
+        project_dir: proj_on.clone(),
+        name: "With Watermark Test".to_string(),
+        source_lang: "en".to_string(),
+        target_lang: "id".to_string(),
+        scope: "full".to_string(),
+        adapter: None,
+        encoding: None,
+        glyph_table_path: None,
+        max_line_width: None,
+        max_box_lines: None,
+        batch_size: 50,
+        watermark: Some(wm_text.to_string()),
+    })
+    .unwrap();
+    assert_eq!(init_on["watermark"], wm_text);
+
+    extract_project(&proj_on, &src_dir).unwrap();
+    fs::write(
+        proj_on.join("translated").join("batch_001.json"),
+        serde_json::to_string_pretty(&units_off).unwrap(),
+    )
+    .unwrap();
+
+    let out_on = root.join("out_with_wm");
+    let rep_on = repack_project(&proj_on, Some(&out_on), false, None, None, false).unwrap();
+    assert_eq!(rep_on["watermark"]["watermarked_count"], 4);
+
+    let sys_on: Value =
+        serde_json::from_str(&fs::read_to_string(out_on.join("System.json")).unwrap()).unwrap();
+    assert_eq!(
+        sys_on["gameTitle"],
+        "Kisah Persona (Patch ID by bulin project)"
+    );
+    assert!(fs::read_to_string(out_on.join("ui.po"))
+        .unwrap()
+        .contains("X-Translation-Credit: Patch ID by bulin project"));
+    assert!(fs::read_to_string(out_on.join("script.rpy"))
+        .unwrap()
+        .starts_with("# Watermark: Patch ID by bulin project\n"));
+    let icon_bytes = fs::read(out_on.join("ICON0.PNG")).unwrap();
+    assert!(icon_bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert!(icon_bytes
+        .windows(b"Comment\0Patch ID by bulin project".len())
+        .any(|w| w == b"Comment\0Patch ID by bulin project"));
+
+    let aud_on = audit_output(&proj_on, Some(&out_on)).unwrap();
+    assert!(
+        aud_on.passed,
+        "Audit failed on watermarked output: {aud_on:?}"
+    );
+
+    // Suppressing watermark via `--no-watermark` (`no_watermark = true`)
+    let out_suppressed = root.join("out_suppressed_wm");
+    let rep_sup = repack_project(&proj_on, Some(&out_suppressed), false, None, None, true).unwrap();
+    assert!(rep_sup["watermark"].is_null());
+    let sys_sup: Value =
+        serde_json::from_str(&fs::read_to_string(out_suppressed.join("System.json")).unwrap())
+            .unwrap();
+    assert_eq!(sys_sup["gameTitle"], "Kisah Persona");
+
+    // 3. Standalone CLI `watermark` subcommand on a synthetic PSP ISO9660 image
+    let sfo_raw = make_test_param_sfo("Shin Megami Tensei: Persona");
+    let png_raw = make_test_png_rgb(144, 80);
+    let png_sectors = png_raw.len().div_ceil(2048).max(2) as u32;
+    let total_sectors = 21u32 + png_sectors;
+    let mut iso = vec![0u8; (total_sectors as usize) * 2048];
+
+    let mut root_dir = Vec::new();
+    push_iso_dir_record(&mut root_dir, 18, 2048, 2, &[0]);
+    push_iso_dir_record(&mut root_dir, 18, 2048, 2, &[1]);
+    push_iso_dir_record(&mut root_dir, 19, 2048, 2, b"PSP_GAME");
+    root_dir.resize(2048, 0);
+
+    let mut psp_dir = Vec::new();
+    push_iso_dir_record(&mut psp_dir, 19, 2048, 2, &[0]);
+    push_iso_dir_record(&mut psp_dir, 18, 2048, 2, &[1]);
+    push_iso_dir_record(&mut psp_dir, 20, sfo_raw.len() as u32, 0, b"PARAM.SFO;1");
+    push_iso_dir_record(&mut psp_dir, 21, png_raw.len() as u32, 0, b"ICON0.PNG;1");
+    psp_dir.resize(2048, 0);
+
+    let mut pvd = vec![0u8; 2048];
+    pvd[0] = 1;
+    pvd[1..6].copy_from_slice(b"CD001");
+    pvd[8..16].copy_from_slice(b"PSP GAME");
+    pvd[40..50].copy_from_slice(b"PERSONA_ID");
+    pvd[80..84].copy_from_slice(&total_sectors.to_le_bytes());
+    pvd[128..130].copy_from_slice(&2048u16.to_le_bytes());
+    // Root directory record at PVD[156..190]
+    pvd[156] = 34;
+    pvd[158..162].copy_from_slice(&18u32.to_le_bytes());
+    pvd[166..170].copy_from_slice(&2048u32.to_le_bytes());
+
+    iso[16 * 2048..17 * 2048].copy_from_slice(&pvd);
+    iso[18 * 2048..19 * 2048].copy_from_slice(&root_dir);
+    iso[19 * 2048..20 * 2048].copy_from_slice(&psp_dir);
+    iso[20 * 2048..20 * 2048 + sfo_raw.len()].copy_from_slice(&sfo_raw);
+    iso[21 * 2048..21 * 2048 + png_raw.len()].copy_from_slice(&png_raw);
+
+    let iso_path = root.join("P1_PATCH_TEST.iso");
+    fs::write(&iso_path, &iso).unwrap();
+
+    let cli_bin = env!("CARGO_BIN_EXE_translate-anything");
+    let wm_out = Command::new(cli_bin)
+        .args([
+            "watermark",
+            iso_path.to_str().unwrap(),
+            "--text",
+            wm_text,
+            "--json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        wm_out.status.success(),
+        "CLI watermark stderr: {}",
+        String::from_utf8_lossy(&wm_out.stderr)
+    );
+    let wm_json: Value = serde_json::from_slice(&wm_out.stdout).unwrap();
+    assert_eq!(wm_json["watermarked_count"], 1);
+    let target0 = &wm_json["watermarked_targets"][0];
+    assert_eq!(target0["kind"], "iso9660");
+    assert_eq!(target0["pvd_preparer"], "PATCH ID BY BULIN PROJECT");
+    assert_eq!(
+        target0["sfo_title"],
+        "Shin Megami Tensei: Persona (Patch ID by bulin project)"
+    );
+    assert_eq!(target0["png_icons_watermarked"], 1);
+
+    let patched_iso = fs::read(&iso_path).unwrap();
+    assert_eq!(patched_iso.len(), (total_sectors as usize) * 2048);
+    assert_eq!(
+        &patched_iso[16 * 2048 + 446..16 * 2048 + 471],
+        b"PATCH ID BY BULIN PROJECT"
+    );
+    let sec21 = &patched_iso[21 * 2048..];
+    assert!(sec21.starts_with(b"\x89PNG\r\n\x1a\n"));
+    assert!(sec21
+        .windows(b"Comment\0Patch ID by bulin project".len())
+        .any(|w| w == b"Comment\0Patch ID by bulin project"));
+
+    let probe_after = probe_target(&iso_path, 10).unwrap();
+    assert!(probe_after["size_matches_pvd"].as_bool().unwrap());
 }

@@ -37,7 +37,7 @@ translate-anything probe "/path/to/target" --json
 - If a container requires an engine-specific unpacker (`cpk`, `rpa`, `asar`, `p2_modtool`), unpack its inner scripts/tables into `<workspace>/raw_unpacked/` first; for fixed-slot binary/ELF tables, emit a `.binspec.json` descriptor (`{"file": "...", "entries": [{"id": "...", "offset": 0, "raw_len": 32, "pad_byte_hex": "00"}]}`).
 
 ### Phase 1 — Initialize Project & Lock Glossary (`init`)
-Confirm target language (`--target-lang`) and scope (`full`, `dialogue_and_battle`, `dialogue_only`) with the user, then initialize:
+Confirm target language (`--target-lang`), scope (`full`, `dialogue_and_battle`, `dialogue_only`), and **optionally** whether the user wants to embed a non-intrusive author/team watermark (disabled by default unless `--watermark "<text>"` is passed), then initialize:
 ```bash
 translate-anything init ./workspace \
   --name "Game Title" \
@@ -46,6 +46,7 @@ translate-anything init ./workspace \
   --scope dialogue_and_battle \
   --adapter psp_iso_binary \
   --json
+  # Optional: append --watermark "Patch ID by TeamName" only if requested by the user
 ```
 Edit `./workspace/GLOSSARY.md` immediately to lock character pronouns/registers, recurring locations, and terms that stay in canonical form before translating a single batch.
 
@@ -79,6 +80,10 @@ translate-anything repack ./workspace --output ./repacked --cmd "<optional_iso_o
 ```
 - Refuses to repack if strict validation fails.
 - Rebuilds JSON, PO, SRT, Ren'Py `.rpy`, `.msg`, and fixed-slot binaries cleanly without shifting unanchored offsets.
+- If optional watermarking was enabled at `init` (or passed via `--watermark "<text>"`; suppressible via `--no-watermark`), automatically embeds non-intrusive author credits. For standalone built ISOs/files (e.g. PSP `PVD` + `PARAM.SFO` + `ICON0.PNG`/`PIC1.PNG`), run:
+  ```bash
+  translate-anything watermark "/path/to/final.iso" --text "Patch ID by TeamName" --json
+  ```
 
 ### Phase 6 — Post-Build Binary Audit Loop (`audit`)
 Audit the final artifact (`.iso`, `.elf`, `.apk`, or `./repacked` directory) directly:

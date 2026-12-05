@@ -12,6 +12,7 @@ use crate::project::{init_project, list_adapters, project_status, InitOptions};
 use crate::recon::probe_target;
 use crate::repacker::repack_project;
 use crate::validator::validate_batches;
+use crate::watermark::apply_watermark;
 
 const VALID_SCOPES: &[&str] = &["full", "dialogue_and_battle", "dialogue_only", "ui_only"];
 
@@ -88,6 +89,9 @@ pub enum Commands {
         /// Unique strings per batch JSON file
         #[arg(long, default_value_t = 100)]
         batch_size: usize,
+        /// Optional author/team watermark text (disabled by default unless provided)
+        #[arg(long)]
+        watermark: Option<String>,
     },
     /// Extract & deduplicate translatable units into batches
     Extract {
@@ -122,6 +126,23 @@ pub enum Commands {
         /// Optional external repack command (e.g. ISO/archive builder)
         #[arg(long)]
         cmd: Option<String>,
+        /// Optional author watermark override to apply during repack
+        #[arg(long)]
+        watermark: Option<String>,
+        /// Explicitly disable watermark during repack even if enabled in config
+        #[arg(long)]
+        no_watermark: bool,
+    },
+    /// Apply optional non-intrusive author watermark to a built ISO, PNG, PO, RPY, SRT, or directory
+    Watermark {
+        /// File, ISO image, or directory to watermark
+        target_path: String,
+        /// Author/team watermark text (e.g. "Patch ID by bulin project")
+        #[arg(long)]
+        text: String,
+        /// Optional custom full title override for PARAM.SFO / System.json
+        #[arg(long)]
+        title: Option<String>,
     },
     /// Audit built output/ISO/binary for integrity, holes, and leaks
     Audit {
@@ -229,6 +250,7 @@ where
             max_line_width,
             max_box_lines,
             batch_size,
+            watermark,
         } => {
             if !VALID_SCOPES.contains(&scope.as_str()) {
                 eprintln!(
@@ -249,6 +271,7 @@ where
                 max_line_width,
                 max_box_lines,
                 batch_size,
+                watermark,
             })
             .map(|v| (v, 0))
         }
@@ -285,13 +308,22 @@ where
             output,
             force,
             cmd,
+            watermark,
+            no_watermark,
         } => repack_project(
             &PathBuf::from(project_dir),
             output.map(PathBuf::from).as_deref(),
             force,
             cmd.as_deref(),
+            watermark.as_deref(),
+            no_watermark,
         )
         .map(|v| (v, 0)),
+        Commands::Watermark {
+            target_path,
+            text,
+            title,
+        } => apply_watermark(&PathBuf::from(target_path), &text, title.as_deref()).map(|v| (v, 0)),
         Commands::Audit {
             project_dir,
             target_path,

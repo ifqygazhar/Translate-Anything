@@ -1,6 +1,6 @@
 [package]
 name = "translate-anything"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Agent-native universal game, ROM/ISO, and app localization harness with zero-overflow and zero-missed-text guarantees."
 license = "MIT"

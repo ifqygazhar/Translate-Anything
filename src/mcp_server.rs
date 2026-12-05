@@ -12,6 +12,7 @@ use crate::project::{init_project, list_adapters, project_status, InitOptions};
 use crate::recon::probe_target;
 use crate::repacker::repack_project;
 use crate::validator::validate_batches;
+use crate::watermark::apply_watermark;
 use crate::VERSION;
 
 pub fn mcp_tools_list() -> Value {
@@ -49,7 +50,8 @@ pub fn mcp_tools_list() -> Value {
                     "glyph_table_path": {"type": "string"},
                     "max_line_width": {"type": "integer"},
                     "max_box_lines": {"type": "integer"},
-                    "batch_size": {"type": "integer", "default": 100}
+                    "batch_size": {"type": "integer", "default": 100},
+                    "watermark": {"type": "string", "description": "Optional author/team watermark text (disabled by default if omitted)."}
                 },
                 "required": ["project_dir", "name", "target_lang"]
             }
@@ -89,7 +91,9 @@ pub fn mcp_tools_list() -> Value {
                     "project_dir": {"type": "string"},
                     "output_path": {"type": "string"},
                     "force": {"type": "boolean", "default": false},
-                    "external_repack_cmd": {"type": "string"}
+                    "external_repack_cmd": {"type": "string"},
+                    "watermark": {"type": "string", "description": "Optional author watermark text override."},
+                    "no_watermark": {"type": "boolean", "default": false}
                 },
                 "required": ["project_dir"]
             }
@@ -137,6 +141,19 @@ pub fn mcp_tools_list() -> Value {
                 "type": "object",
                 "properties": {"project_dir": {"type": "string"}},
                 "required": ["project_dir"]
+            }
+        },
+        {
+            "name": "ta_watermark",
+            "description": "Optionally embed a non-intrusive author/team watermark into an ISO9660/PSP image (PVD, PARAM.SFO, ICON0/PIC1), PNG, RPG Maker System.json, PO, RPY, or SRT.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target_path": {"type": "string"},
+                    "text": {"type": "string"},
+                    "custom_title": {"type": "string"}
+                },
+                "required": ["target_path", "text"]
             }
         }
     ])
@@ -197,6 +214,10 @@ pub fn dispatch_tool(name: &str, args: &Value) -> TaResult<Value> {
                 .get("batch_size")
                 .and_then(Value::as_u64)
                 .unwrap_or(100) as usize,
+            watermark: args
+                .get("watermark")
+                .and_then(Value::as_str)
+                .map(String::from),
         }),
         "ta_extract" => extract_project(
             Path::new(req_str(args, "project_dir")?),
@@ -225,7 +246,12 @@ pub fn dispatch_tool(name: &str, args: &Value) -> TaResult<Value> {
                 .map(PathBuf::from);
             let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
             let cmd = args.get("external_repack_cmd").and_then(Value::as_str);
-            repack_project(pdir, out.as_deref(), force, cmd)
+            let wm = args.get("watermark").and_then(Value::as_str);
+            let no_wm = args
+                .get("no_watermark")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            repack_project(pdir, out.as_deref(), force, cmd, wm, no_wm)
         }
         "ta_audit" => {
             let pdir = Path::new(req_str(args, "project_dir")?);
@@ -252,6 +278,12 @@ pub fn dispatch_tool(name: &str, args: &Value) -> TaResult<Value> {
             apply_gaps(pdir, gfile.as_deref())
         }
         "ta_status" => project_status(Path::new(req_str(args, "project_dir")?)),
+        "ta_watermark" => {
+            let tpath = Path::new(req_str(args, "target_path")?);
+            let txt = req_str(args, "text")?;
+            let ctitle = args.get("custom_title").and_then(Value::as_str);
+            apply_watermark(tpath, txt, ctitle)
+        }
         other => Err(TaError::key_error(format!("Unknown MCP tool: {other}"))),
     }
 }
